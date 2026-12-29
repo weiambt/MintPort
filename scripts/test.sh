@@ -6,3 +6,4 @@ swiftc -target "$(uname -m)-apple-macos14.0" -warnings-as-errors Sources/{Projec
 .build/Lifecycle
 swiftc -target "$(uname -m)-apple-macos14.0" -warnings-as-errors Sources/{Project,Services,Model}.swift Tests/ModelTest.swift -o .build/ModelTest
 .build/ModelTest
+scripts/test-cli.sh

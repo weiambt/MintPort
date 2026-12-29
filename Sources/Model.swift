@@ -38,10 +38,16 @@ import SwiftUI
 
     func status(_ project: Project) -> Status { snapshot.status[project.id] ?? .unknown }
     func refresh() async {
-        let id = selection
         do {
-            let next = try await services.snapshot(projects, selected: selected)
-            if selection == id { snapshot = next }
+            let latest = try library.read()
+            if latest != projects {
+                projects = latest
+                if selected == nil { selection = latest.first?.id }
+            }
+            if storageError != nil { storageError = nil }
+            let id = selection
+            let next = try await services.snapshot(latest, selected: selected)
+            if selection == id && projects == latest { snapshot = next }
         } catch {
             if self.error == nil { self.error = error.localizedDescription }
         }
@@ -55,13 +61,15 @@ import SwiftUI
         guard storageError == nil else { throw Problem("请先恢复配置文件。") }
         var item = project
         item.trim()
-        try item.validate(in: projects)
-        var next = projects
-        if let index = next.firstIndex(where: { $0.id == item.id }) {
-            next[index] = item
-        } else { next.append(item) }
-        try library.save(next)
-        projects = next
+        let original = edit?.id == item.id ? edit : projects.first { $0.id == item.id }
+        projects = try library.update { latest in
+            try item.validate(in: latest)
+            if let index = latest.firstIndex(where: { $0.id == item.id }) {
+                guard latest[index] == original else { throw Problem("项目配置已变更，请重新打开编辑窗口。") }
+                latest[index] = item
+            } else { latest.append(item) }
+        }
+        edit = nil
         query = ""
         select(item.id)
     }
@@ -70,10 +78,10 @@ import SwiftUI
         Task {
             do {
                 try await services.forget(p)
-                let next = projects.filter { $0.id != p.id }
-                try library.save(next)
-                projects = next
-                select(next.first?.id)
+                projects = try library.update { latest in
+                    latest.removeAll { $0.id == p.id }
+                }
+                select(projects.first?.id)
             } catch { self.error = error.localizedDescription }
         }
     }

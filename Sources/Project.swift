@@ -64,13 +64,24 @@ struct Library {
                                                  attributes: [.posixPermissions: 0o700])
     }
     func read() throws -> [Project] {
-        if !FileManager.default.fileExists(atPath: file.path) {
-            let initial = FileManager.default.fileExists(atPath: Project.codex.path + "/.codex-lens-version")
-                ? [Project.codex] : []
-            try save(initial)
-            return initial
-        }
+        if !FileManager.default.fileExists(atPath: file.path) { return try update { _ in } }
         return try JSONDecoder().decode([Project].self, from: Data(contentsOf: file))
+    }
+
+    // A separate lock survives atomic replacement of projects.json by either client.
+    func update(_ change: (inout [Project]) throws -> Void) throws -> [Project] {
+        try prepare()
+        let lock = open(root.appendingPathComponent("projects.lock").path,
+                        O_CREAT | O_RDWR | O_EXLOCK | O_CLOEXEC, 0o600)
+        guard lock >= 0 else { throw Problem("无法锁定项目配置。") }
+        defer { close(lock) }
+        let exists = FileManager.default.fileExists(atPath: file.path)
+        let previous: [Project] = exists ? try JSONDecoder().decode([Project].self, from: Data(contentsOf: file)) :
+            (FileManager.default.fileExists(atPath: Project.codex.path + "/.codex-lens-version") ? [Project.codex] : [])
+        var next = previous
+        try change(&next)
+        if !exists || next != previous { try save(next) }
+        return next
     }
     func save(_ projects: [Project]) throws {
         try prepare()

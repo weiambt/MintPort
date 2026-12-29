@@ -59,7 +59,6 @@ struct Editor: View {
                 Button("保存") {
                     do {
                         try model.save(project)
-                        dismiss()
                     } catch { warning = error.localizedDescription }
                 }.keyboardShortcut(.defaultAction)
             }.controlSize(.large)

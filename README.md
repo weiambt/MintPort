@@ -32,6 +32,31 @@
 
 首次启动如果检测到本机已有 Codex Lens 运行目录，会建立上述配置。MintPort 不会自动运行命令。控制台支持独立的 HTTP 或 HTTPS 地址，包括路径、查询参数和片段，例如 `http://localhost:8080/admin?tab=logs#today`。保存后链接立即更新，工作目录和命令在下次启动时生效。
 
+## CLI
+
+从 v1.1.0 起，MintPort 内置命令行和 [mintport-register Skill](Skills/mintport-register/SKILL.md)。以下命令适用于已将应用放入 /Applications 的 Mac。如果安装在个人应用程序目录，请把第一行换成 `app="$HOME/Applications/MintPort.app"`。
+
+```sh
+app="/Applications/MintPort.app"
+mkdir -p "$HOME/.local/bin" "$HOME/.codex/skills"
+ln -s "$app/Contents/Helpers/mintport" "$HOME/.local/bin/mintport"
+ln -s "$app/Contents/Resources/mintport-register" "$HOME/.codex/skills/mintport-register"
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+若以后重新打开终端时找不到命令，可将上面的 PATH 设置加入 Shell 配置。已存在同名链接时，请先确认其指向。使用 Codex 时，在全局 `~/.codex/AGENTS.md` 中加入一行「在本机 Mac 每新启动一个本地服务，都必须使用 mintport-register Skill 注册到 MintPort 并核验结果」。新会话会读取这条约定。手动在终端启动的进程可以用下列命令登记。
+
+```sh
+mintport register --command 'npm run dev' --port 5173
+mintport register --name 'Codex Lens' --dir "$HOME/.codex-lens" --command 'npx codex-lens-dashboard' --port 3000 --url 'http://localhost:3000/'
+mintport list
+```
+
+- 注册仅保存配置，不执行命令，也不会重启已有服务。应用在下次刷新时加载新配置，可用 ⌘R 立即刷新。
+- 默认使用当前工作目录及文件夹名。指定监听端口时自动生成 localhost 控制台地址。用 `--url` 指定完整链接，无网页时传 `--url ''`。不监听固定 TCP 端口时可省略 `--port`。
+- 同一目录、同一名称会复用项目 ID。需要修改已有配置时，在注册命令中加 `--update`。省略端口和自定义链接会保留旧值，自动生成的首页随端口更新。其他项目占用端口时拒绝写入。
+- 成功返回 JSON，状态为 `registered`、`unchanged` 或 `updated`。出错时退出码非零。使用 `mintport list` 查看 ID、名称、目录和端口。
+
 ## 服务如何运行
 
 - **启动与重启**　MintPort 使用 macOS 的 launchd 在当前用户会话中管理前台进程。退出应用后服务仍会运行，重新打开即可继续管理。注销或重启电脑后，配置仍在，服务需手动启动。
