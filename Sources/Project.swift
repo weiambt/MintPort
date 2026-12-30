@@ -62,12 +62,15 @@ struct Project: Identifiable, Codable, Equatable {
         if mode == .service { mode = nil }
         if script != nil { command = "" }
     }
-    func validate(in projects: [Project]) throws {
-        guard !name.isEmpty else { throw Problem("请填写命令名称。") }
-        guard !projects.contains(where: {
+    func hasNameConflict(in projects: [Project]) -> Bool {
+        projects.contains {
             $0.id != id && $0.name == name && URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path ==
                 URL(fileURLWithPath: path).resolvingSymlinksInPath().path
-        }) else { throw Problem("同一目录的命令名称必须不同，请修改名称。") }
+        }
+    }
+    func validate(in projects: [Project]) throws {
+        guard !name.isEmpty else { throw Problem("请填写名称。") }
+        guard !hasNameConflict(in: projects) else { throw Problem("这个目录已有同名命令，请选择其他目录。") }
         if let file = scriptURL {
             guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
                   FileManager.default.isReadableFile(atPath: file.path) else { throw Problem("脚本不存在或不可读。") }

@@ -6,6 +6,10 @@ struct Editor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var warning = ""
     @State private var scriptEditor = false
+    @State private var shortcut: RunMode = .task
+    @State private var creatingGroup = false
+    @State private var newGroupName = ""
+    @State private var pendingGroup: String?
     private var fileMode: Bool { project.script != nil }
     private var mode: RunMode { project.mode ?? .service }
     private var isNew: Bool { !model.projects.contains { $0.id == project.id } }
@@ -16,42 +20,49 @@ struct Editor: View {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
                     Text("运行方式")
-                    Picker("运行方式", selection: Binding(get: { mode }, set: { project.mode = $0 })) {
-                        Text("本地服务").tag(RunMode.service)
-                        Text("执行一次").tag(RunMode.task)
-                        Text("交互终端").tag(RunMode.terminal)
+                    Picker("运行方式", selection: Binding(get: { project.isService }, set: { service in
+                        if !project.isService { shortcut = mode }
+                        project.mode = service ? nil : shortcut
+                    })) {
+                        Text("本地服务").tag(true)
+                        Text("快捷指令").tag(false)
                     }.pickerStyle(.segmented).labelsHidden().disabled(model.status(project).managed)
+                }
+                if !project.isService {
+                    GridRow {
+                        Text("执行类型")
+                        Picker("执行类型", selection: Binding(get: { mode }, set: { project.mode = $0 })) {
+                            Text("交互式终端").tag(RunMode.terminal)
+                            Text("后台").tag(RunMode.task)
+                        }.pickerStyle(.segmented).labelsHidden().disabled(model.status(project).managed)
+                    }
                 }
                 GridRow {
                     Text("所属项目")
                     HStack {
-                        TextField("输入新项目名称，或从右侧选择", text: Binding(
-                            get: { project.group ?? (isNew ? "" : project.name) }, set: { project.group = $0 }))
-                        Menu("现有项目") {
-                            ForEach(model.groupNames, id: \.self) { key in
-                                Button(model.projects.first { $0.groupName == key }?.groupTitle ?? key) {
-                                    project.group = key
-                                    if project.directory.isEmpty {
-                                        project.directory = model.projects.first { $0.groupName == key }?.directory ?? ""
-                                    }
-                                }
+                        Picker("所属项目", selection: Binding(get: { project.groupName }, set: selectGroup)) {
+                            if project.groupName.isEmpty { Text("请选择项目").tag("") }
+                            ForEach(groups, id: \.self) { key in
+                                Text(model.projects.first { $0.groupName == key }?.groupTitle ?? key).tag(key)
                             }
-                        }.frame(width: 108).disabled(model.projects.isEmpty)
+                        }.pickerStyle(.menu).labelsHidden().frame(maxWidth: .infinity)
+                        Button("新建项目…") { newGroupName = ""; creatingGroup = true }
                     }
                 }
                 GridRow {
-                    Text("命令名称")
-                    TextField("例如 backend-web", text: $project.name)
-                }
-                GridRow {
                     Text("显示别名")
-                    TextField("可选，例如后端服务", text: Binding(get: { project.alias ?? "" }, set: { project.alias = $0 }))
+                    TextField("例如后端服务", text: Binding(get: { project.alias ?? project.name }, set: { project.alias = $0 }))
                 }
                 GridRow {
                     Text("工作目录")
                     HStack {
-                        TextField("~/Projects/my-app", text: $project.directory)
-                        Button("选择…") { choose(folder: true) }
+                        Picker("工作目录", selection: $project.directory) {
+                            if project.directory.isEmpty { Text("请选择工作目录").tag("") }
+                            ForEach(directories, id: \.self) { path in
+                                Text((path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle).tag(path)
+                            }
+                        }.pickerStyle(.menu).labelsHidden().frame(maxWidth: .infinity).help(project.path)
+                        Button("浏览目录…") { choose(folder: true) }
                     }
                 }
                 GridRow {
@@ -101,24 +112,55 @@ struct Editor: View {
                 Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("保存") {
                     do {
-                        var item = project
-                        if fileMode && item.script?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false {
+                        if fileMode && project.script?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false {
                             throw Problem("请选择或新建 Shell 脚本。")
                         }
-                        if !item.isService { item.port = ""; item.console = "" }
-                        try model.save(item)
+                        try model.save(project)
                     } catch { warning = error.localizedDescription }
                 }.keyboardShortcut(.defaultAction)
             }.controlSize(.large)
         }.padding(24).frame(width: 598)
+            .alert("新建项目", isPresented: $creatingGroup) {
+                TextField("项目名称", text: $newGroupName)
+                Button("取消", role: .cancel) {}
+                Button("创建") {
+                    guard canCreateGroup else { return }
+                    pendingGroup = trimmedName
+                    selectGroup(trimmedName)
+                }.disabled(!canCreateGroup)
+            } message: { Text("保存这条命令后，项目会出现在侧边栏。") }
             .sheet(isPresented: $scriptEditor) { if let url = project.scriptURL { ScriptEditor(file: url) } }
+    }
+
+    private var groups: [String] {
+        var names = model.groupNames
+        for name in [pendingGroup, project.groupName].compactMap({ $0 }) where !name.isEmpty && !names.contains(name) {
+            names.append(name)
+        }
+        return names
+    }
+    private var trimmedName: String { newGroupName.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canCreateGroup: Bool {
+        !trimmedName.isEmpty && !groups.contains(trimmedName) && !model.projects.contains { $0.groupTitle == trimmedName }
+    }
+    private func selectGroup(_ name: String) {
+        project.group = name
+        if project.directory.isEmpty, let member = model.projects.first(where: { $0.groupName == name }) {
+            project.directory = member.directory
+        }
+    }
+    private var directories: [String] {
+        var seen = Set<String>()
+        return (model.projects.map(\.directory) + ["~", project.directory]).filter {
+            !$0.isEmpty && seen.insert(($0 as NSString).expandingTildeInPath).inserted
+        }.map { ($0 as NSString).expandingTildeInPath == project.path ? project.directory : $0 }
     }
 
     var explanation: String {
         switch mode {
-        case .service: "服务以当前用户权限运行，请使用可信的前台命令。端口仅用于检测。命令修改后在下次启动时生效。"
-        case .task: "执行一次并保留输出和退出结果。适合打开应用、构建或其他无需交互的操作。"
-        case .terminal: "在系统终端中打开新会话，适合 Codex CLI 等需要键盘输入的命令。输出保留在终端。"
+        case .service: "请使用可信的前台命令。修改后，下次启动生效。"
+        case .task: "在后台执行一次，完成后可查看日志和退出状态。"
+        case .terminal: "在 \(model.terminalName) 中运行，适合 Codex CLI 等需要交互的命令。"
         }
     }
 
@@ -131,13 +173,11 @@ struct Editor: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if folder {
             project.directory = url.path
-            if project.name.isEmpty { project.name = url.lastPathComponent }
         } else { useFile(url) }
     }
     func useFile(_ url: URL) {
         project.script = url.path
         if project.directory.isEmpty { project.directory = url.deletingLastPathComponent().path }
-        if project.name.isEmpty { project.name = url.deletingPathExtension().lastPathComponent }
     }
     func createScript() {
         let panel = NSSavePanel()

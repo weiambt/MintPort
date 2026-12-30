@@ -3,6 +3,9 @@ import SwiftUI
 struct Detail: View {
     @ObservedObject var model: Model
     let project: Project
+    @State private var editing: Project?
+    @State private var draft = ""
+    @FocusState private var commandFocused: Bool
     var status: Status { model.status(project) }
     var busy: Action? { model.busy[project.id] }
     var body: some View {
@@ -14,7 +17,7 @@ struct Detail: View {
                         Text(project.title).help(project.name).font(.system(size: 26, weight: .bold)).lineLimit(1)
                         HStack(spacing: 6) {
                             Circle().fill(status.tint).frame(width: 7, height: 7)
-                            Text(busy.map { $0.rawValue + "中" } ?? (project.mode == .terminal ? "交互终端" : status.title))
+                            Text(busy.map { $0.rawValue + "中" } ?? (project.mode == .terminal ? "交互式终端" : status.title))
                                 .font(.system(size: 12, weight: .medium))
                         }.foregroundStyle(status.tint).padding(.horizontal, 10).padding(.vertical, 5)
                             .background(status.tint.opacity(0.10), in: Capsule()).fixedSize()
@@ -27,7 +30,7 @@ struct Detail: View {
                             }.foregroundStyle(Color.mintInk)
                         }.buttonStyle(.plain).help("打开控制台 · " + project.console)
                     } else if !project.isService || project.alias != nil {
-                        Text(project.groupTitle + "  /  " + project.name).lineLimit(1).foregroundStyle(Color.muted)
+                        Text(project.groupTitle).lineLimit(1).foregroundStyle(Color.muted)
                     } else {
                         Button("添加控制台链接") { model.edit = project }
                             .buttonStyle(.plain).foregroundStyle(Color.mintInk)
@@ -57,7 +60,7 @@ struct Detail: View {
                         .buttonStyle(ActionStyle(destructive: true))
                 } else {
                     Button { model.perform(.start, project) } label: {
-                        Label(project.mode == .terminal ? "在终端中打开" : "执行一次", systemImage: "play.fill")
+                        Label(project.mode == .terminal ? "在 \(model.terminalName) 中运行" : "后台运行", systemImage: "play.fill")
                     }.buttonStyle(ActionStyle(primary: true))
                 }
                 Spacer()
@@ -80,7 +83,7 @@ struct Detail: View {
                     Spacer()
                     Button { model.edit = project } label: {
                         Label("编辑配置", systemImage: "slider.horizontal.3").foregroundStyle(Color.mintInk)
-                    }.buttonStyle(.plain).keyboardShortcut("e").disabled(busy != nil)
+                    }.buttonStyle(.plain).keyboardShortcut("e").disabled(busy != nil || editing != nil)
                 }.frame(height: 24)
                 VStack(spacing: 0) {
                     config("folder", "工作目录", project.directory, open: true)
@@ -91,24 +94,20 @@ struct Detail: View {
                             ScriptButtons(file: file, model: model)
                         }
                     } else {
-                        HStack {
-                            config("terminal", "单行命令", project.command)
-                            Button("编辑命令") { model.edit = project }
-                                .buttonStyle(.plain).foregroundStyle(Color.mintInk).fixedSize()
-                        }
+                        commandRow
                     }
                     Divider()
                     if project.isService {
                         config("network", "监听端口", project.port.isEmpty ? "仅监测进程" : project.port)
                     } else {
-                        config("bolt", "执行方式", project.mode == .terminal ? "系统终端 · 交互会话" : "后台执行一次")
+                        config("bolt", "执行类型", project.mode == .terminal ? "交互式终端 · \(model.terminalName)" : "后台")
                     }
                 }.padding(.horizontal, 16)
                     .background(Color.primary.opacity(0.028), in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.fine, lineWidth: 1))
             }
             if project.mode == .terminal {
-                Label("交互输入和输出保留在系统终端。关闭会话请在对应的终端窗口中操作。", systemImage: "terminal")
+                Label("在 \(model.terminalName) 中交互和结束会话。", systemImage: "terminal")
                     .foregroundStyle(Color.muted)
                 Spacer()
             } else {
@@ -125,6 +124,44 @@ struct Detail: View {
               }
             }
         }.padding(.horizontal, 32).padding(.top, 48).padding(.bottom, 28)
+    }
+    var commandRow: some View {
+        HStack(spacing: 8) {
+            Button { model.openTerminal(project) } label: {
+                Image(systemName: "terminal").font(.system(size: 15, weight: .medium))
+                    .frame(width: 28, height: 32).contentShape(Rectangle())
+            }.buttonStyle(.plain).foregroundStyle(Color.mintInk).padding(.horizontal, -4)
+                .help("用 \(model.terminalName) 打开工作目录，不执行命令").accessibilityLabel("在终端中打开工作目录")
+            Text("单行命令").foregroundStyle(Color.muted).frame(width: 78, alignment: .leading)
+            if let original = editing {
+                TextField("输入一行命令", text: $draft)
+                    .textFieldStyle(.roundedBorder).font(.system(size: 13, design: .monospaced))
+                    .focused($commandFocused)
+                    .task {
+                        await Task.yield()
+                        commandFocused = true
+                    }
+                    .onSubmit { saveCommand(original) }
+                    .onExitCommand { editing = nil }
+                Button("取消") { editing = nil }.keyboardShortcut(.cancelAction)
+                Button("保存") { saveCommand(original) }
+                    .buttonStyle(.borderedProminent).disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } else {
+                Text(project.command).font(.system(size: 13, design: .monospaced))
+                    .textSelection(.enabled).lineLimit(1).truncationMode(.middle).help(project.command)
+                Spacer(minLength: 0)
+                Button("编辑") {
+                    draft = project.command
+                    editing = project
+                }.buttonStyle(.plain).foregroundStyle(Color.mintInk).fixedSize().accessibilityLabel("编辑单行命令")
+            }
+        }.frame(height: 44)
+    }
+    private func saveCommand(_ original: Project) {
+        do {
+            try model.updateCommand(draft, for: original)
+            editing = nil
+        } catch { model.error = error.localizedDescription }
     }
     func config(_ icon: String, _ title: String, _ value: String, open: Bool = false) -> some View {
         HStack(spacing: 8) {

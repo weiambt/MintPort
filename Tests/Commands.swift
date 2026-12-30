@@ -33,6 +33,33 @@ import AppKit
         try check(restored.filtered.count == 1 && restored.selected?.id == item.id, "task category and alias")
         restored.switchCategory(true)
         try check(restored.filtered.count == 1 && restored.selected?.title == "后端", "service category")
+        let previous = restored.selected!
+        restored.query = "后端"
+        try restored.updateCommand("  echo updated  ", for: previous)
+        var changed = previous
+        changed.command = "echo updated"
+        try check(restored.selected == changed && restored.query == "后端" && restored.edit == nil,
+                  "inline edit preserves configuration, selection and filter")
+        try check((try? restored.updateCommand("stale", for: previous)) == nil &&
+                  (try? restored.updateCommand("\n", for: changed)) == nil &&
+                  (try? restored.updateCommand("a\nb", for: changed)) == nil &&
+                  (try? restored.updateCommand("script", for: item)) == nil,
+                  "reject stale, empty, multiline and script edits")
+        var shortcut = Project(directory: folder.path, command: "true", group: "Tools", alias: "工具", mode: .terminal)
+        try restored.save(shortcut)
+        let first = restored.selected!
+        try check(first.name == "工具" && first.groupName == "Tools" && first.mode == .terminal,
+                  "new project and alias without separate name")
+        shortcut.id = UUID()
+        shortcut.mode = .task
+        try restored.save(shortcut)
+        try check(restored.selected?.name == "工具 2" && restored.selected?.mode == .task,
+                  "distinct identity for another shortcut in same directory")
+        changed.mode = .terminal
+        try restored.save(changed)
+        try check(restored.selected?.id == old.id && restored.selected?.name == old.name &&
+                  restored.selected?.port == "" && restored.selected?.console == "" && !restored.showServices,
+                  "switch service to interactive shortcut without changing CLI identity")
         let engine = model.services
         func once(_ task: Project, result: Status) async throws {
             try await engine.perform(.start, project: task)
@@ -72,6 +99,17 @@ import AppKit
                   !FileManager.default.fileExists(atPath: launcher.path), "terminal wrapper quoting, working directory and cleanup")
         try check(NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") != nil &&
                   NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") != nil, "Terminal and TextEdit available")
+        if ProcessInfo.processInfo.environment["MINTPORT_TEST_GHOSTTY"] == "1" {
+            try check(model.terminalName == "Ghostty", "Ghostty selected")
+            terminal.command = #"[[ -t 0 && -t 1 ]] && printf '%s' "$TERM_PROGRAM" > result && sleep 1"#
+            model.perform(.start, terminal)
+            for _ in 0..<60 {
+                if (try? String(contentsOf: output, encoding: .utf8)) == "ghostty" { break }
+                try await Task.sleep(for: .milliseconds(150))
+            }
+            try check(try String(contentsOf: output, encoding: .utf8) == "ghostty" && model.error == nil,
+                      "Ghostty interactive TTY and working directory")
+        }
         let actual = try Library.local.read()
         let live = try await engine.snapshot(actual)
         print("Existing services (read only)", actual.count, live.status.values.filter { $0.managed }.count)

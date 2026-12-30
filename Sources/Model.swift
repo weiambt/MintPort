@@ -17,6 +17,8 @@ import SwiftUI
     private var imported: Project?
     let library: Library
     let services: Services
+    private let ghostty = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.mitchellh.ghostty")
+    var terminalName: String { ghostty == nil ? "系统终端" : "Ghostty" }
     var selected: Project? { projects.first { $0.id == selection && $0.isService == showServices } }
     var groupNames: [String] {
         var seen = Set<String>()
@@ -95,11 +97,22 @@ import SwiftUI
         guard storageError == nil else { throw Problem("请先恢复配置文件。") }
         var item = project
         item.trim()
+        if !item.isService { item.port = ""; item.console = "" }
         let original = edit?.id == item.id ? edit : projects.first { $0.id == item.id }
         if let original, original.mode != item.mode && status(item).managed {
             throw Problem("请先停止运行中的命令，再切换执行方式。")
         }
         projects = try library.update { latest in
+            if item.name.isEmpty {
+                guard let group = item.group else { throw Problem("请选择或新建所属项目。") }
+                let base = item.alias ?? item.scriptURL?.deletingPathExtension().lastPathComponent ?? group
+                item.name = base
+                var number = 2
+                while item.hasNameConflict(in: latest) {
+                    item.name = "\(base) \(number)"
+                    number += 1
+                }
+            }
             item.groupAlias = latest.first { $0.groupName == item.groupName }?.groupAlias
             try item.validate(in: latest)
             if let index = latest.firstIndex(where: { $0.id == item.id }) {
@@ -110,6 +123,15 @@ import SwiftUI
         edit = nil
         query = ""
         select(item.id)
+    }
+    func updateCommand(_ command: String, for original: Project) throws {
+        projects = try library.update { latest in
+            guard original.script == nil, let index = latest.firstIndex(of: original) else {
+                throw Problem("配置已变更，请取消后重新编辑。")
+            }
+            latest[index].command = command.trimmingCharacters(in: .whitespacesAndNewlines)
+            try latest[index].validate(in: latest)
+        }
     }
     func remove(_ p: Project) {
         guard confirm("移除“\(p.title)”？", "仅移除此命令和日志。保留脚本文件、项目目录和其他命令，外部进程会继续运行。", "移除") else { return }
@@ -135,10 +157,7 @@ import SwiftUI
     func perform(_ action: Action, _ p: Project) {
         guard busy[p.id] == nil else { return }
         if p.mode == .terminal && action == .start {
-            do {
-                let launcher = try p.terminalLauncher(in: library.root)
-                openFile(launcher, with: "com.apple.Terminal")
-            } catch { self.error = error.localizedDescription }
+            openTerminal(p, runCommand: true)
             return
         }
         var external: Listener?
@@ -160,14 +179,43 @@ import SwiftUI
     func open(_ url: URL) {
         if !NSWorkspace.shared.open(url) { error = "未找到可以打开这个地址的应用。" }
     }
-    func openFile(_ file: URL, with bundleID: String) {
+    func openTerminal(_ project: Project, runCommand: Bool = false) {
+        do {
+            let directory = URL(fileURLWithPath: project.path, isDirectory: true)
+            guard (try? directory.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
+                throw Problem("工作目录不存在，请先编辑配置。")
+            }
+            guard runCommand else {
+                openFile(directory, with: ghostty == nil ? "com.apple.Terminal" : "com.mitchellh.ghostty")
+                return
+            }
+            if let ghostty {
+                try project.validate(in: [])
+                // Ghostty only consumes -e arguments when launching a new instance.
+                let config = NSWorkspace.OpenConfiguration()
+                config.createsNewApplicationInstance = true
+                let path = Project.binPath + ":" + (ProcessInfo.processInfo.environment["PATH"] ?? "")
+                config.arguments = ["--working-directory=" + project.path, "--window-save-state=never",
+                                    "--quit-after-last-window-closed=true", "-e", "/usr/bin/env", "PATH=" + path]
+                    + (try project.arguments())
+                NSWorkspace.shared.openApplication(at: ghostty, configuration: config) { _, error in
+                    if let error { Task { @MainActor in self.error = error.localizedDescription } }
+                }
+            } else {
+                let launcher = try project.terminalLauncher(in: library.root)
+                openFile(launcher, with: "com.apple.Terminal") { try? FileManager.default.removeItem(at: launcher) }
+            }
+        } catch { self.error = error.localizedDescription }
+    }
+    func openFile(_ file: URL, with bundleID: String, onFailure: @escaping () -> Void = {}) {
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            onFailure()
             error = "找不到所需的系统应用。"
             return
         }
         NSWorkspace.shared.open([file], withApplicationAt: app, configuration: .init()) { _, error in
             if let error {
-                Task { @MainActor in self.error = error.localizedDescription }
+                Task { @MainActor in onFailure(); self.error = error.localizedDescription }
             }
         }
     }

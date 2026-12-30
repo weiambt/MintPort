@@ -133,7 +133,7 @@ struct Sidebar: View {
                         Text(p.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
                         HStack(spacing: 5) {
                             Circle().fill(status.tint).frame(width: 7, height: 7)
-                            Text(p.mode == .terminal ? "交互终端" : status.title)
+                            Text(p.mode == .terminal ? "交互式终端" : status.title)
                             if !p.port.isEmpty { Text("·  " + p.port).monospacedDigit() }
                         }.font(.system(size: 11)).foregroundStyle(Color.muted)
                     }

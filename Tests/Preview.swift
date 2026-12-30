@@ -39,7 +39,7 @@ import SwiftUI
         window.center()
         window.makeKeyAndOrderFront(nil)
         app.activate(ignoringOtherApps: true)
-        for mode in ["light","dark","task","editor"] {
+        for mode in ["light","dark","task","editor","service","terminal"] {
             if mode == "task" {
                 model.showServices = false
                 model.selection = script.id
@@ -48,6 +48,11 @@ import SwiftUI
                 model.snapshot.log = "Building for production…\n✓ 96 modules transformed.\n✓ Built in 1.28s"
             }
             if mode == "editor" { model.edit = script }
+            if mode == "service" || mode == "terminal" {
+                model.edit = nil
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
+                model.edit = mode == "service" ? web : model.projects.first { $0.mode == .terminal }
+            }
             window.appearance = NSAppearance(named: mode == "light" || mode == "editor" ? .aqua : .darkAqua)
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.8))
             let target = window.attachedSheet ?? window
@@ -56,7 +61,7 @@ import SwiftUI
             view.displayIfNeeded()
             guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { throw Problem("window render failed") }
             view.cacheDisplay(in: view.bounds, to: bitmap)
-            let path = mode == "editor" ? ".build/editor.png" : "docs/\(mode).png"
+            let path = ["editor","service","terminal"].contains(mode) ? ".build/\(mode).png" : "docs/\(mode).png"
             try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
         }
     }
