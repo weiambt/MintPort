@@ -1,0 +1,25 @@
+Sources/Project.swift
+  s_11658613ab41b4::t_598dec3a7f28f8 3-4,12-29,31-32,58-63,66-73,75-78,92-99,101-107,112,114-134
+CLI/main.swift
+  s_11658613ab41b4::t_6e0075c000969c 5,19-21,27-29,40,46-51,56-57,61-63,74-82
+Sources/Services.swift
+  s_11658613ab41b4::t_eb1f1254d4e9fc 12,15-16,126,147-148,159
+Sources/Model.swift
+  s_11658613ab41b4::t_69a2d3d9d78cb9 14-16,20,26-28,41,54,65-69,74-93,99-101,103,115,122,137-143,163-173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "8e98c12a0df1bf9161109bbd38ec85e93587cea9",
+  "prompts": {},
+  "sessions": {
+    "s_11658613ab41b4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b890-6f96-72e3-b38b-99706cb50d1d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiambt <62378914+weiambt@users.noreply.github.com>"
+    }
+  }
+}
