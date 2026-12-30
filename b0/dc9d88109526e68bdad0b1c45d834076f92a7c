@@ -1,0 +1,33 @@
+Resources/Info.plist
+  s_11658613ab41b4::t_3a863b09602f7d 11-12
+Sources/Sidebar.swift
+  s_11658613ab41b4::t_511351065f91d8 136
+Sources/Forms.swift
+  s_11658613ab41b4::t_1b0640ddedabde 154,156
+Sources/Detail.swift
+  s_11658613ab41b4::t_e2efc60f01b3c9 6-8,20,33,86,97,128-133,135-165
+Tests/Preview.swift
+  s_11658613ab41b4::t_e26986cdb75041 42,51-55,64
+Sources/Project.swift
+  s_11658613ab41b4::t_d11236930624d3 65-66,69-73
+Sources/Model.swift
+  s_11658613ab41b4::t_7fd79c8f9d0295 20-21,100,106-115,127-135,160,182-196,198-210,212,218
+Tests/Commands.swift
+  s_11658613ab41b4::t_393661a48499df 36-62,102,104-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "b0dc9d88109526e68bdad0b1c45d834076f92a7c",
+  "prompts": {},
+  "sessions": {
+    "s_11658613ab41b4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b890-6f96-72e3-b38b-99706cb50d1d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiambt <62378914+weiambt@users.noreply.github.com>"
+    }
+  }
+}
