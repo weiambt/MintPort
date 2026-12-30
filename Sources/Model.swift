@@ -11,13 +11,21 @@ import SwiftUI
     @Published var error: String?
     @Published var storageError: String?
     @Published var query = ""
+    @Published var showServices = true
+    @Published var collapsed = Set<String>()
+    private var lastSelection: [Bool: UUID] = [:]
     private var imported: Project?
     let library: Library
     let services: Services
-    var selected: Project? { projects.first { $0.id == selection } }
+    var selected: Project? { projects.first { $0.id == selection && $0.isService == showServices } }
+    var groupNames: [String] {
+        var seen = Set<String>()
+        return projects.map(\.groupName).filter { seen.insert($0).inserted }
+    }
     var filtered: [Project] {
-        query.isEmpty ? projects : projects.filter {
-            $0.name.localizedCaseInsensitiveContains(query) || $0.port.contains(query)
+        projects.filter { p in
+            p.isService == showServices && (query.isEmpty ||
+                [p.groupTitle, p.groupName, p.title, p.name, p.port].contains { $0.localizedCaseInsensitiveContains(query) })
         }
     }
     var available: [Listener] {
@@ -30,6 +38,7 @@ import SwiftUI
         services = Services(library)
         do {
             projects = try library.read()
+            showServices = projects.first?.isService ?? true
             selection = projects.first?.id
         } catch {
             storageError = "无法读取项目列表，原配置已保留。\n" + error.localizedDescription
@@ -42,7 +51,7 @@ import SwiftUI
             let latest = try library.read()
             if latest != projects {
                 projects = latest
-                if selected == nil { selection = latest.first?.id }
+                if selected == nil { selection = latest.first { $0.isService == showServices }?.id }
             }
             if storageError != nil { storageError = nil }
             let id = selection
@@ -53,16 +62,45 @@ import SwiftUI
         }
     }
     func select(_ id: UUID?) {
+        if let p = projects.first(where: { $0.id == id }) {
+            showServices = p.isService
+            lastSelection[showServices] = p.id
+            collapsed.remove(p.groupName)
+        }
         selection = id
         snapshot.log = ""
         Task { await refresh() }
+    }
+    func switchCategory(_ services: Bool) {
+        if let selection { lastSelection[showServices] = selection }
+        showServices = services
+        query = ""
+        select(filtered.first { $0.id == lastSelection[services] }?.id ?? filtered.first?.id)
+    }
+
+    func add(to p: Project? = nil) {
+        edit = Project(directory: p?.directory ?? "", group: p?.groupName,
+                       groupAlias: p?.groupAlias, mode: showServices ? nil : .task)
+    }
+
+    func renameGroup(_ key: String, alias: String) throws {
+        let value = alias.trimmingCharacters(in: .whitespacesAndNewlines)
+        projects = try library.update { latest in
+            for index in latest.indices where latest[index].groupName == key {
+                latest[index].groupAlias = value.isEmpty ? nil : value
+            }
+        }
     }
     func save(_ project: Project) throws {
         guard storageError == nil else { throw Problem("请先恢复配置文件。") }
         var item = project
         item.trim()
         let original = edit?.id == item.id ? edit : projects.first { $0.id == item.id }
+        if let original, original.mode != item.mode && status(item).managed {
+            throw Problem("请先停止运行中的命令，再切换执行方式。")
+        }
         projects = try library.update { latest in
+            item.groupAlias = latest.first { $0.groupName == item.groupName }?.groupAlias
             try item.validate(in: latest)
             if let index = latest.firstIndex(where: { $0.id == item.id }) {
                 guard latest[index] == original else { throw Problem("项目配置已变更，请重新打开编辑窗口。") }
@@ -74,14 +112,14 @@ import SwiftUI
         select(item.id)
     }
     func remove(_ p: Project) {
-        guard confirm("移除“\(p.name)”？", "将移除启动配置和运行日志。保留项目目录及其中的文件，外部进程会继续运行。", "移除") else { return }
+        guard confirm("移除“\(p.title)”？", "仅移除此命令和日志。保留脚本文件、项目目录和其他命令，外部进程会继续运行。", "移除") else { return }
         Task {
             do {
                 try await services.forget(p)
                 projects = try library.update { latest in
                     latest.removeAll { $0.id == p.id }
                 }
-                select(projects.first?.id)
+                if selection == p.id { select(filtered.first?.id) }
             } catch { self.error = error.localizedDescription }
         }
     }
@@ -96,9 +134,16 @@ import SwiftUI
     }
     func perform(_ action: Action, _ p: Project) {
         guard busy[p.id] == nil else { return }
+        if p.mode == .terminal && action == .start {
+            do {
+                let launcher = try p.terminalLauncher(in: library.root)
+                openFile(launcher, with: "com.apple.Terminal")
+            } catch { self.error = error.localizedDescription }
+            return
+        }
         var external: Listener?
         if case .external(let item) = status(p) {
-            let warning = "端口 \(item.port) 由 \(item.process)（PID \(item.pid)）监听。确认这是你的项目后再继续。MintPort 会核对工作目录并请求这个进程退出。"
+            let warning = "端口 \(item.port) 由 \(item.process)（PID \(item.pid)）监听。确认这是你的项目后再继续。启动岛会核对工作目录并请求这个进程退出。"
                 + (action == .restart ? "随后使用保存的启动命令重新运行。" : "")
             guard confirm("确定要\(action.rawValue)外部服务？", warning, action.rawValue) else { return }
             external = item
@@ -114,6 +159,17 @@ import SwiftUI
     }
     func open(_ url: URL) {
         if !NSWorkspace.shared.open(url) { error = "未找到可以打开这个地址的应用。" }
+    }
+    func openFile(_ file: URL, with bundleID: String) {
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            error = "找不到所需的系统应用。"
+            return
+        }
+        NSWorkspace.shared.open([file], withApplicationAt: app, configuration: .init()) { _, error in
+            if let error {
+                Task { @MainActor in self.error = error.localizedDescription }
+            }
+        }
     }
     func importService(_ item: Listener) async {
         let folder = try? await services.directory(item)

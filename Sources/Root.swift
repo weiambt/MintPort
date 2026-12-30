@@ -18,14 +18,21 @@ struct Root: View {
                 } else {
                     VStack(spacing: 16) {
                         Image(systemName: "terminal").font(.system(size: 44)).foregroundStyle(Color.mintInk)
-                        Text("添加第一个本地项目").font(.title.bold())
-                        Text("选好工作目录，填入平时在终端执行的命令。").foregroundStyle(.secondary)
-                        Button { model.edit = Project() } label: { Label("添加项目", systemImage: "plus") }
+                        Text(model.showServices ? "添加本地服务" : "添加快捷指令").font(.title.bold())
+                        Text(model.showServices ? "用一行命令或 Shell 脚本启动服务。" : "运行一次性脚本，或在终端中开启对话。").foregroundStyle(.secondary)
+                        if !model.showServices {
+                            HStack {
+                                Button("Codex 新建对话") { model.edit = .preset(terminal: true) }
+                                Button("Codex 继续对话") { model.edit = .resumeCodex }
+                                Button("打开文本编辑") { model.edit = .preset(terminal: false) }
+                            }.controlSize(.large)
+                        }
+                        Button { model.add() } label: { Label("添加命令", systemImage: "plus") }
                             .buttonStyle(ActionStyle(primary: true))
                     }
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.paper)
-        }.frame(minWidth: 860, minHeight: 646).ignoresSafeArea()
+        }.frame(minWidth: 920, minHeight: 668).ignoresSafeArea()
             .animation(reducedMotion ? nil : .spring(duration: 0.23), value: model.selection)
             .tint(Color.mintInk)
             .sheet(item: $model.edit) { project in Editor(model: model, project: project) }

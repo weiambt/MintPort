@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="MintPort 是原生 Mac 本地项目管理器。发现本地服务，保存启动命令，一键启停、查看日志和打开控制台。">
+  <meta name="description" content="启动岛是原生 Mac 本地服务与脚本控制台。按项目管理多条命令，启停服务、编辑 Shell 脚本、打开交互终端。">
   <meta name="theme-color" content="#007867">
   <meta property="og:image" content="https://weiambt.github.io/MintPort/light.png">
-  <title>MintPort · Mac 本地项目管理器</title>
+  <title>启动岛 · Mac 本地服务与脚本控制台</title>
   <link rel="icon" href="icon.png">
   <script>
     const systemMode = matchMedia('(prefers-color-scheme: dark)')
@@ -21,7 +21,7 @@
   <!-- Icons from Remix Icon 4.6.0, Apache 2.0. See RemixIcon-LICENSE.txt. -->
   <header>
     <nav class="wrap" aria-label="主导航">
-      <a class="brand" href="#top"><img alt="" src="icon.png" width="44" height="44">MintPort</a>
+      <a class="brand" href="#top"><img alt="" src="icon.png" width="44" height="44">启动岛</a>
       <a href="#install">安装指南</a>
       <a class="repo" href="https://github.com/weiambt/MintPort"><svg class="github-fill" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12.001 2C6.47598 2 2.00098 6.475 2.00098 12C2.00098 16.425 4.86348 20.1625 8.83848 21.4875C9.33848 21.575 9.52598 21.275 9.52598 21.0125C9.52598 20.775 9.51348 19.9875 9.51348 19.15C7.00098 19.6125 6.35098 18.5375 6.15098 17.975C6.03848 17.6875 5.55098 16.8 5.12598 16.5625C4.77598 16.375 4.27598 15.9125 5.11348 15.9C5.90098 15.8875 6.46348 16.625 6.65098 16.925C7.55098 18.4375 8.98848 18.0125 9.56348 17.75C9.65098 17.1 9.91348 16.6625 10.201 16.4125C7.97598 16.1625 5.65098 15.3 5.65098 11.475C5.65098 10.3875 6.03848 9.4875 6.67598 8.7875C6.57598 8.5375 6.22598 7.5125 6.77598 6.1375C6.77598 6.1375 7.61348 5.875 9.52598 7.1625C10.326 6.9375 11.176 6.825 12.026 6.825C12.876 6.825 13.726 6.9375 14.526 7.1625C16.4385 5.8625 17.276 6.1375 17.276 6.1375C17.826 7.5125 17.476 8.5375 17.376 8.7875C18.0135 9.4875 18.401 10.375 18.401 11.475C18.401 15.3125 16.0635 16.1625 13.8385 16.4125C14.201 16.725 14.5135 17.325 14.5135 18.2625C14.5135 19.6 14.501 20.675 14.501 21.0125C14.501 21.275 14.6885 21.5875 15.1885 21.4875C19.259 20.1133 21.9999 16.2963 22.001 12C22.001 6.475 17.526 2 12.001 2Z"/></svg>GitHub</a>
       <button class="theme" aria-label="切换深浅外观" title="切换深浅外观"><svg class="moon-line" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M10 7C10 10.866 13.134 14 17 14C18.9584 14 20.729 13.1957 21.9995 11.8995C22 11.933 22 11.9665 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C12.0335 2 12.067 2 12.1005 2.00049C10.8043 3.27098 10 5.04157 10 7ZM4 12C4 16.4183 7.58172 20 12 20C15.0583 20 17.7158 18.2839 19.062 15.7621C18.3945 15.9187 17.7035 16 17 16C12.0294 16 8 11.9706 8 7C8 6.29648 8.08133 5.60547 8.2379 4.938C5.71611 6.28423 4 8.9417 4 12Z"/></svg><svg class="sun-line" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12 18C8.68629 18 6 15.3137 6 12C6 8.68629 8.68629 6 12 6C15.3137 6 18 8.68629 18 12C18 15.3137 15.3137 18 12 18ZM12 16C14.2091 16 16 14.2091 16 12C16 9.79086 14.2091 8 12 8C9.79086 8 8 9.79086 8 12C8 14.2091 9.79086 16 12 16ZM11 1H13V4H11V1ZM11 20H13V23H11V20ZM3.51472 4.92893L4.92893 3.51472L7.05025 5.63604L5.63604 7.05025L3.51472 4.92893ZM16.9497 18.364L18.364 16.9497L20.4853 19.0711L19.0711 20.4853L16.9497 18.364ZM19.0711 3.51472L20.4853 4.92893L18.364 7.05025L16.9497 5.63604L19.0711 3.51472ZM5.63604 16.9497L7.05025 18.364L4.92893 20.4853L3.51472 19.0711L5.63604 16.9497ZM23 11V13H20V11H23ZM4 11V13H1V11H4Z"/></svg></button>
@@ -31,25 +31,33 @@
     <div class="stage">
       <section class="wrap hero">
         <div class="intro">
-          <div class="kicker"><span></span>Mac 本地项目管理器</div>
-          <h1>本地项目，<br><em>一个窗口。</em></h1>
-          <p>在 MintPort 里启动、重启或关闭服务。<br class="wide">随时查看日志，点击链接直达项目控制台。</p>
+          <div class="kicker"><span></span>Mac 本地服务与脚本控制台</div>
+          <h1>本地服务，<br><em>一键启动。</em></h1>
+          <p>在启动岛里管理服务，按项目收好常用命令。<br class="wide">点图标打开控制台，或用快捷指令运行脚本。</p>
           <div class="actions">
             <a class="primary" href="https://github.com/weiambt/MintPort/releases/latest/download/MintPort-macOS-universal.dmg"><svg class="apple-fill" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M11.6734 7.22198C10.7974 7.22198 9.44138 6.22598 8.01338 6.26198C6.12938 6.28598 4.40138 7.35397 3.42938 9.04597C1.47338 12.442 2.92538 17.458 4.83338 20.218C5.76938 21.562 6.87338 23.074 8.33738 23.026C9.74138 22.966 10.2694 22.114 11.9734 22.114C13.6654 22.114 14.1454 23.026 15.6334 22.99C17.1454 22.966 18.1054 21.622 19.0294 20.266C20.0974 18.706 20.5414 17.194 20.5654 17.11C20.5294 17.098 17.6254 15.982 17.5894 12.622C17.5654 9.81397 19.8814 8.46998 19.9894 8.40998C18.6694 6.47798 16.6414 6.26198 15.9334 6.21398C14.0854 6.06998 12.5374 7.22198 11.6734 7.22198ZM14.7934 4.38998C15.5734 3.45398 16.0894 2.14598 15.9454 0.849976C14.8294 0.897976 13.4854 1.59398 12.6814 2.52998C11.9614 3.35798 11.3374 4.68998 11.5054 5.96198C12.7414 6.05798 14.0134 5.32598 14.7934 4.38998Z"/></svg>下载 Mac 版</a>
-            <a class="more" href="https://github.com/weiambt/MintPort/releases/latest">v1.1.0 发行说明 <svg class="arrow-right-up-line" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>
+            <a class="more" href="https://github.com/weiambt/MintPort/releases/latest">v2.0.0 发行说明 <svg class="arrow-right-up-line" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z"/></svg></a>
           </div>
           <small>macOS 14 或更高版本 · Apple 芯片与 Intel</small>
         </div>
         <div class="product">
-          <img class="light" src="light.png" width="1968" height="1384" fetchpriority="high" alt="MintPort 浅色窗口，显示 Codex Lens 的运行状态、启动配置与日志">
-          <img class="dark" src="dark.png" width="1968" height="1384" alt="MintPort 深色窗口，显示 Codex Lens 的运行状态、启动配置与日志">
+          <img class="light" src="light.png" width="1030" height="734" fetchpriority="high" alt="启动岛 浅色窗口，显示 Codex Lens 的运行状态、启动配置与日志">
+          <img class="dark" src="dark.png" width="1030" height="734" alt="启动岛 深色窗口，显示 Codex Lens 的运行状态、启动配置与日志">
         </div>
       </section>
     </div>
     <section class="wrap features" aria-label="功能">
-      <article><svg class="compass-3-line" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM16.5 7.5L14 14L7.5 16.5L10 10L16.5 7.5ZM12 13C12.5523 13 13 12.5523 13 12C13 11.4477 12.5523 11 12 11C11.4477 11 11 11.4477 11 12C11 12.5523 11.4477 13 12 13Z"/></svg><h2>找到正在运行的服务</h2><p>按项目名或端口搜索。导入本机监听的服务时，MintPort 会尝试填好工作目录，启动命令由你确认。</p></article>
-      <article><svg class="terminal-box-line" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM4 5V19H20V5H4ZM12 15H18V17H12V15ZM8.66685 12L5.83842 9.17157L7.25264 7.75736L11.4953 12L7.25264 16.2426L5.83842 14.8284L8.66685 12Z"/></svg><h2>记住每个项目的启动方式</h2><p>把目录、命令和端口保存到 Mac。退出 MintPort，已经启动的项目还能继续运行。</p></article>
-      <article><svg class="external-link-line" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M10 6V8H5V19H16V14H18V20C18 20.5523 17.5523 21 17 21H4C3.44772 21 3 20.5523 3 20V7C3 6.44772 3.44772 6 4 6H10ZM21 3V11H19L18.9999 6.413L11.2071 14.2071L9.79289 12.7929L17.5849 5H13V3H21Z"/></svg><h2>直接打开控制台</h2><p>给每个项目保存独立的控制台地址。无论是看板首页还是带参数的调试页面，都能用默认浏览器打开。</p></article>
+      <article><svg class="compass-3-line" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM16.5 7.5L14 14L7.5 16.5L10 10L16.5 7.5ZM12 13C12.5523 13 13 12.5523 13 12C13 11.4477 12.5523 11 12 11C11.4477 11 11 11.4477 11 12C11 12.5523 11.4477 13 12 13Z"/></svg><h2>按项目管理多条命令</h2><p>网页、后端和数据库放进同一项目，每条命令独立启停。给项目和命令起个简短的别名，搜索时也能找到。</p></article>
+      <article><svg class="terminal-box-line" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM4 5V19H20V5H4ZM12 15H18V17H12V15ZM8.66685 12L5.83842 9.17157L7.25264 7.75736L11.4953 12L7.25264 16.2426L5.83842 14.8284L8.66685 12Z"/></svg><h2>单行命令或 Shell 脚本</h2><p>直接填一行命令，或选用已有脚本。可以打开文件、在应用内编辑，保存后下次执行时生效。</p></article>
+      <article><svg class="external-link-line" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M10 6V8H5V19H16V14H18V20C18 20.5523 17.5523 21 17 21H4C3.44772 21 3 20.5523 3 20V7C3 6.44772 3.44772 6 4 6H10ZM21 3V11H19L18.9999 6.413L11.2071 14.2071L9.79289 12.7929L17.5849 5H13V3H21Z"/></svg><h2>直达本地控制台</h2><p>点击带地球标记的项目图标，用默认浏览器打开配置好的链接。点项目名称查看日志、监听端口与运行状态。</p></article>
+    </section>
+    <section class="shortcut">
+      <div class="wrap demo">
+        <img src="task.png" alt="启动岛快捷指令，显示脚本的打开与编辑按钮、执行结果和输出日志" width="1030" height="734" loading="lazy">
+        <div><h2>执行一次，或打开终端。</h2>
+          <p>「快捷指令」适合构建项目、打开应用等一次性任务。如果命令需要交互，可以让它在系统终端运行。用内置模板创建 Codex CLI 对话，或继续上次的会话。</p>
+        </div>
+      </div>
     </section>
     <section id="install" class="wrap setup">
       <div>
@@ -57,9 +65,9 @@
         <p>也可以下载 <a href="https://github.com/weiambt/MintPort/releases/latest/download/MintPort-macOS-universal.zip">ZIP 压缩包</a> 或查看 <a href="https://github.com/weiambt/MintPort/releases/latest/download/SHA256SUMS.txt">SHA-256 校验值</a>。</p>
       </div>
       <ol>
-        <li><h3>拖入「应用程序」</h3><p>打开下载的 DMG，将 MintPort 拖入 Applications 文件夹，双击启动。</p></li>
+        <li><h3>拖入「应用程序」</h3><p>打开下载的 DMG，将启动岛拖入 Applications 文件夹，双击启动。</p></li>
         <li><h3>确认首次打开</h3><p>当前版本使用本地签名，未经 Apple 公证。若 macOS 阻止打开，请先核对下载来源和校验值。确认信任后，在「系统设置 → 隐私与安全性」中选择「仍要打开」。</p></li>
-        <li><h3>添加项目</h3><p>按 ⌘N 选择目录，填入可信的前台启动命令。可以单独设置监听端口和控制台链接。也可以用 <a href="https://github.com/weiambt/MintPort#cli">命令行和 Skill</a> 注册服务。</p></li>
+        <li><h3>添加项目</h3><p>按 ⌘N 新建命令，输入或选择所属项目。可以单独设置监听端口和控制台链接。也可以用 <a href="https://github.com/weiambt/MintPort#cli">命令行和 Skill</a> 注册服务。</p></li>
       </ol>
     </section>
   </main>

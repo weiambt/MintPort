@@ -30,23 +30,40 @@ func draw(size: Int) -> Data {
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bmp)
     let s = CGFloat(size) / 1024
     NSGraphicsContext.current!.cgContext.scaleBy(x: s, y: s)
-    panel(100,100,824,824,184,0x4fe6c2,0x008071,32)
-    panel(281,424,462,350,70,0xc1ffec,0x5ad6cd,18)
-    panel(233,362,558,346,78,0xf4fffd,0x98eade,20)
-    panel(192,262,640,380,96,0x164846,0x032b30,32)
-    let prompt = NSBezierPath()
-    prompt.move(to: NSPoint(x: 320, y: 534))
-    prompt.line(to: NSPoint(x: 414, y: 453))
-    prompt.line(to: NSPoint(x: 320, y: 371))
-    prompt.move(to: NSPoint(x: 486, y: 371))
-    prompt.line(to: NSPoint(x: 586, y: 371))
-    prompt.lineWidth = 48
-    prompt.lineJoinStyle = .round
-    prompt.lineCapStyle = .round
-    NSColor.white.setStroke()
-    prompt.stroke()
-    color(0x51f3c5).setFill()
-    NSBezierPath(ovalIn: NSRect(x: 662, y: 474, width: 80, height: 80)).fill()
+    panel(100,100,824,824,190,0x53edcf,0x08736b,32)
+    NSGraphicsContext.saveGraphicsState()
+    NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 190, yRadius: 190).addClip()
+    color(0xffeb97).setFill()
+    NSBezierPath(ovalIn: NSRect(x: 646, y: 649, width: 156, height: 156)).fill()
+    func wave(_ base: CGFloat, _ height: CGFloat, _ top: Int, _ bottom: Int) {
+        let path = NSBezierPath()
+        path.move(to: NSPoint(x: 60, y: base))
+        path.curve(to: NSPoint(x: 965, y: base + height),
+                   controlPoint1: NSPoint(x: 410, y: base + 320),
+                   controlPoint2: NSPoint(x: 565, y: base - 230 + height))
+        path.line(to: NSPoint(x: 965, y: 25))
+        path.line(to: NSPoint(x: 60, y: 25))
+        path.close()
+        NSGradient(starting: color(top), ending: color(bottom))!.draw(in: path, angle: -90)
+    }
+    wave(451, 89, 0x008d82, 0x005757)
+    wave(287, 62, 0x084849, 0x002e3a)
+    let play = NSBezierPath()
+    play.move(to: NSPoint(x: 364, y: 687))
+    play.curve(to: NSPoint(x: 443, y: 733), controlPoint1: NSPoint(x: 364, y: 739), controlPoint2: NSPoint(x: 401, y: 757))
+    play.line(to: NSPoint(x: 704, y: 570))
+    play.curve(to: NSPoint(x: 704, y: 467), controlPoint1: NSPoint(x: 751, y: 541), controlPoint2: NSPoint(x: 751, y: 496))
+    play.line(to: NSPoint(x: 443, y: 305))
+    play.curve(to: NSPoint(x: 364, y: 351), controlPoint1: NSPoint(x: 401, y: 280), controlPoint2: NSPoint(x: 364, y: 299))
+    play.close()
+    let shadow = NSShadow()
+    shadow.shadowBlurRadius = 28
+    shadow.shadowOffset = NSSize(width: 0, height: -14)
+    shadow.shadowColor = color(0x003f42, 0.38)
+    shadow.set()
+    NSColor.white.setFill()
+    play.fill()
+    NSGraphicsContext.restoreGraphicsState()
     NSGraphicsContext.restoreGraphicsState()
     return bmp.representation(using: .png, properties: [:])!
 }

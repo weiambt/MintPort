@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-app="dist/MintPort.app"
+app="dist/启动岛.app"
 mkdir -p .build/AppIcon.iconset "$app/Contents/Helpers" "$app/Contents/MacOS" "$app/Contents/Resources"
 plutil -lint Resources/Info.plist
 cp Resources/Info.plist "$app/Contents/"

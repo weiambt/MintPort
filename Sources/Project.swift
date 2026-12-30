@@ -1,5 +1,7 @@
 import Foundation
 
+enum RunMode: String, Codable { case service, task, terminal }
+
 struct Project: Identifiable, Codable, Equatable {
     var id = UUID()
     var name = ""
@@ -7,6 +9,33 @@ struct Project: Identifiable, Codable, Equatable {
     var command = ""
     var port = ""
     var console = ""
+    // Optional fields keep existing configurations and launchd job IDs intact.
+    var group: String?
+    var groupAlias: String?
+    var alias: String?
+    var mode: RunMode?
+    var script: String?
+
+    var isService: Bool { mode == nil || mode == .service }
+    var groupName: String { group ?? name }
+    var groupTitle: String { groupAlias ?? groupName }
+    var title: String { alias ?? name }
+    var scriptURL: URL? {
+        guard let script, !script.isEmpty else { return nil }
+        return URL(fileURLWithPath: (script as NSString).expandingTildeInPath,
+                   relativeTo: URL(fileURLWithPath: path, isDirectory: true)).standardizedFileURL
+    }
+
+    static func preset(terminal: Bool) -> Project {
+        Project(name: terminal ? "Codex 新建对话" : "打开文本编辑", directory: "~",
+                command: terminal ? "codex" : "open -a TextEdit",
+                group: "常用工具", mode: terminal ? .terminal : .task)
+    }
+
+    static var resumeCodex: Project {
+        Project(name: "Codex 继续对话", directory: "~", command: "codex resume --all",
+                group: "常用工具", mode: .terminal)
+    }
 
     static let codex = Project(name: "Codex Lens", directory: "~/.codex-lens",
                                command: "npx codex-lens-dashboard", port: "3000",
@@ -26,10 +55,27 @@ struct Project: Identifiable, Codable, Equatable {
         for key in [\Self.name, \.directory, \.command, \.port, \.console] {
             self[keyPath: key] = self[keyPath: key].trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        for key in [\Self.group, \.groupAlias, \.alias, \.script] {
+            let text = self[keyPath: key]?.trimmingCharacters(in: .whitespacesAndNewlines)
+            self[keyPath: key] = text == "" ? nil : text
+        }
+        if mode == .service { mode = nil }
+        if script != nil { command = "" }
     }
     func validate(in projects: [Project]) throws {
-        guard !name.isEmpty else { throw Problem("请填写项目名称。") }
-        guard !command.isEmpty else { throw Problem("请填写启动命令。") }
+        guard !name.isEmpty else { throw Problem("请填写命令名称。") }
+        guard !projects.contains(where: {
+            $0.id != id && $0.name == name && URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path ==
+                URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        }) else { throw Problem("同一目录的命令名称必须不同，请修改名称。") }
+        if let file = scriptURL {
+            guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+                  FileManager.default.isReadableFile(atPath: file.path) else { throw Problem("脚本不存在或不可读。") }
+            _ = try arguments()
+        } else if command.isEmpty || command.contains(where: { $0.isNewline }) {
+            throw Problem("请填写一行命令，多行内容请使用 Shell 脚本。")
+        }
+        if !isService && !port.isEmpty { throw Problem("一次性命令无需监听端口。") }
         var folder: ObjCBool = false
         guard path.hasPrefix("/"), FileManager.default.fileExists(atPath: path, isDirectory: &folder),
               folder.boolValue else { throw Problem("请选择存在的工作目录。") }
@@ -41,6 +87,75 @@ struct Project: Identifiable, Codable, Equatable {
         }
         if !console.isEmpty && link == nil {
             throw Problem("请输入完整的 http:// 或 https:// 地址，不要在链接中包含用户名或密码。")
+        }
+    }
+
+    // Pass the file as an argument, never as interpolated shell source.
+    func arguments() throws -> [String] {
+        guard let url = scriptURL else { return ["/bin/zsh", "-lc", command] }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        let first = String(decoding: try file.read(upToCount: 512) ?? Data(), as: UTF8.self)
+            .prefix { !$0.isNewline }
+        var flags = [String]()
+        var shell = url.pathExtension == "bash" ? "bash" : "zsh"
+        if first.hasPrefix("#!") {
+            var words = first.dropFirst(2).split(whereSeparator: { $0.isWhitespace })
+            if words.first == "/usr/bin/env" { words.removeFirst() }
+            guard let path = words.first, let name = path.split(separator: "/").last,
+                  ["sh","bash","zsh"].contains(name) else { throw Problem("仅支持 sh、bash 或 zsh 脚本。") }
+            shell = String(name)
+            flags = words.dropFirst().map(String.init)
+            guard flags.allSatisfy({ $0.first == "-" && $0.dropFirst().allSatisfy("euxf".contains) }) else {
+                throw Problem("不支持此脚本头的 Shell 参数，请在单行命令中指定解释器和参数。")
+            }
+        }
+        return ["/bin/" + shell] + flags + [url.path]
+    }
+
+    static var binPath: String { NSHomeDirectory() + "/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
+
+    func terminalLauncher(in folder: URL) throws -> URL {
+        try validate(in: [])
+        func quote(_ text: String) -> String {
+            "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        }
+        let url = folder.appendingPathComponent(UUID().uuidString + ".command")
+        let content = """
+        #!/bin/zsh
+        /bin/rm -f -- "$0"
+        export PATH=\(quote(Self.binPath)):"$PATH"
+        cd -- \(quote(path)) || exit 1
+        exec \(try arguments().map(quote).joined(separator: " "))
+
+        """
+        try Data(content.utf8).write(to: url, options: .withoutOverwriting)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+        return url
+    }
+}
+
+struct ScriptDocument {
+    let file: URL
+    let original: String
+
+    init(_ url: URL) throws {
+        file = url.resolvingSymlinksInPath()
+        let info = try file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard info.isRegularFile == true, (info.fileSize ?? 0) < 2_000_000 else {
+            throw Problem("请使用外部编辑器打开此文件。")
+        }
+        original = try String(contentsOf: file, encoding: .utf8)
+    }
+
+    func save(_ text: String) throws {
+        guard try String(contentsOf: file, encoding: .utf8) == original else {
+            throw Problem("脚本已在其他地方修改，请重新打开后再编辑。")
+        }
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        if let permissions = attributes[.posixPermissions] as? Int {
+            try FileManager.default.setAttributes([.posixPermissions: permissions & 0o777], ofItemAtPath: file.path)
         }
     }
 }

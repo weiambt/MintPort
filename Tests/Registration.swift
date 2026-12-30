@@ -62,6 +62,16 @@ import Foundation
         guard model.projects.count == 18, model.selected?.name == "From UI",
               !summary.contains(url), !summary.contains("SHOULD_NOT_RUN") else { throw Problem("concurrent data loss or leak") }
         print("PASS 16 concurrent CLI writes, one UI write, selection and summary privacy")
+        try Data("#!/bin/sh\necho hi\n".utf8).write(to: root.appendingPathComponent("run me.sh"))
+        let script = ["register", "--type", "task", "--project", "Toolbox", "--alias", "Build project", "--name", "Build", "--script", "run me.sh"]
+        try run(script)
+        try run(script + ["--command", "true"], fail: true)
+        try run(script + ["--port", "8181"], fail: true)
+        let again = try run(["register", "--name", "Build", "--script", "run me.sh"])
+        guard again.contains("unchanged"), again.contains("Toolbox"), again.contains("Build project"), again.contains("task") else {
+            throw Problem("CLI metadata lost")
+        }
+        print("PASS CLI scripts, project, alias, type and registration compatibility")
         let invalid = Data("broken".utf8)
         try invalid.write(to: lib.file)
         try run(web, fail: true)

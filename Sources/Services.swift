@@ -9,9 +9,11 @@ struct Listener: Identifiable, Equatable {
 }
 
 enum Status: Equatable {
-    case stopped, pending(pid_t), running(pid_t), external(Listener), failed(Int), conflict, unknown
+    case stopped, pending(pid_t), running(pid_t), external(Listener), failed(Int), conflict, unknown, ready, completed
     var title: String {
         switch self {
+        case .ready: "可执行"
+        case .completed: "已完成"
         case .stopped: "已停止"
         case .pending: "等待端口"
         case .running: "运行中"
@@ -121,6 +123,7 @@ actor Services {
             } else if matches.count > 1 { status = .conflict }
             else if let listener = matches.first { status = .external(listener) }
             else if let exit = job?.1, exit != 0 { status = .failed(exit) }
+            else if !project.isService { status = job == nil ? .ready : .completed }
             else { status = .stopped }
             snapshot.status[project.id] = status
         }
@@ -139,12 +142,10 @@ actor Services {
         try p.validate(in: [])
         try library.prepare()
         let log = library.log(p)
-        let path = ["\(NSHomeDirectory())/.local/bin", "/opt/homebrew/bin", "/usr/local/bin",
-                    "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
         let spec: [String: Any] = [
             "Label": p.label, "WorkingDirectory": p.path,
-            "ProgramArguments": ["/bin/zsh", "-lc", p.command],
-            "EnvironmentVariables": ["PATH": path, "LANG": "en_US.UTF-8", "NO_COLOR": "1"],
+            "ProgramArguments": try p.arguments(),
+            "EnvironmentVariables": ["PATH": Project.binPath, "LANG": "en_US.UTF-8", "NO_COLOR": "1"],
             "RunAtLoad": true, "KeepAlive": false, "ExitTimeOut": 5,
             "StandardOutPath": log.path, "StandardErrorPath": log.path
         ]
@@ -155,6 +156,7 @@ actor Services {
     }
 
     func perform(_ action: Action, project p: Project, confirmed: Listener? = nil) throws {
+        guard p.mode != .terminal || action == .stop else { throw Problem("交互命令需要在终端中运行。") }
         if action != .stop { try p.validate(in: []) }
         let current = try snapshot([p]).status[p.id]!
         if let confirmed {

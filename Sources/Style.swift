@@ -14,7 +14,7 @@ extension Color {
 extension Status {
     var tint: Color {
         switch self {
-        case .running: .mintInk
+        case .running, .completed: .mintInk
         case .external: .blue
         case .failed, .conflict: .red
         case .pending: .orange
@@ -38,6 +38,12 @@ struct ProjectMark: View {
     var design: (String, Color) {
         let name = project.name.lowercased()
         let command = project.command.lowercased()
+        if project.mode == .terminal { return ("terminal.fill", .mintInk) }
+        if project.script != nil { return ("doc.text", .orange) }
+        if !project.isService { return ("bolt.fill", .indigo) }
+        if name.contains("websocket") { return ("wave.3.right", .indigo) }
+        if name.contains("scheduler") { return ("clock", .pink) }
+        if name.contains("mysql") { return ("cylinder", .blue) }
         if name.contains("codex") { return ("chevron.left.forwardslash.chevron.right", .mintInk) }
         if command.contains("python") || name.contains("api") { return ("server.rack", .indigo) }
         if command.contains("redis") || name.contains("db") { return ("cylinder.split.1x2", .orange) }
@@ -79,4 +85,29 @@ struct SidebarMaterial: NSViewRepresentable {
         return view
     }
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}
+
+struct ConsoleMark: View {
+    let project: Project
+    let size: CGFloat
+    @ObservedObject var model: Model
+    @State private var hover = false
+    var body: some View {
+        Button {
+            if let url = project.link { model.open(url) }
+            else { model.select(project.id) }
+        } label: {
+            ProjectMark(project: project, size: size)
+                .overlay(alignment: .bottomTrailing) {
+                    if project.link != nil {
+                        Image(systemName: "globe").font(.system(size: size * 0.28, weight: .medium))
+                            .foregroundStyle(.white).padding(3)
+                            .background(Color(red: 0, green: 0.43, blue: 0.36), in: Circle())
+                            .offset(x: 3, y: 3)
+                    }
+                }.overlay(RoundedRectangle(cornerRadius: size * 0.27).stroke(Color.mintInk.opacity(hover ? 0.65 : 0)))
+        }.buttonStyle(.plain).onHover { hover = $0 }
+            .accessibilityLabel(project.link == nil ? "选择" + project.title : "打开控制台 · " + project.title)
+            .help(project.link == nil ? project.title : "打开控制台 · " + project.console)
+    }
 }
