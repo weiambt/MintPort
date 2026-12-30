@@ -1,0 +1,25 @@
+Tests/Commands.swift
+  s_11658613ab41b4::t_890d189ebb2a83 2,103-124,126-128
+Resources/Info.plist
+  s_11658613ab41b4::t_fb2a90d9a987cf 11-12
+Sources/Model.swift
+  s_11658613ab41b4::t_8b39a16f4193d4 3,21-34,201-203,205,208,217,222,226-227
+Sources/Forms.swift
+  s_11658613ab41b4::t_b4637c1e28868b 201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "8c7a29bb9acb9a021762e4daa4d55fa028ec3e12",
+  "prompts": {},
+  "sessions": {
+    "s_11658613ab41b4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b890-6f96-72e3-b38b-99706cb50d1d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiambt <62378914+weiambt@users.noreply.github.com>"
+    }
+  }
+}
