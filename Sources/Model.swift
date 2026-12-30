@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor final class Model: ObservableObject {
     @Published var projects: [Project] = []
@@ -17,8 +18,20 @@ import SwiftUI
     private var imported: Project?
     let library: Library
     let services: Services
-    private let ghostty = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.mitchellh.ghostty")
-    var terminalName: String { ghostty == nil ? "系统终端" : "Ghostty" }
+    // Ask Launch Services on each use. A script editor may own .sh without running executables.
+    static func defaultTerminal(
+        executableApps: [URL] = NSWorkspace.shared.urlsForApplications(toOpen: .unixExecutable),
+        handler: (UTType) -> URL? = { NSWorkspace.shared.urlForApplication(toOpen: $0) }
+    ) -> URL? {
+        if let app = handler(.shellScript), executableApps.contains(app) { return app }
+        guard let command = UTType(filenameExtension: "command"),
+              let app = handler(command), executableApps.contains(app) else { return nil }
+        return app
+    }
+    var terminalName: String {
+        guard let app = Self.defaultTerminal() else { return "默认终端" }
+        return FileManager.default.displayName(atPath: app.path)
+    }
     var selected: Project? { projects.first { $0.id == selection && $0.isService == showServices } }
     var groupNames: [String] {
         var seen = Set<String>()
@@ -185,11 +198,14 @@ import SwiftUI
             guard (try? directory.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
                 throw Problem("工作目录不存在，请先编辑配置。")
             }
+            guard let terminal = Self.defaultTerminal() else {
+                throw Problem("未找到可执行脚本的默认终端。请在访达的「显示简介」中为 .sh 或 .command 文件选择终端应用，并点「全部更改」。")
+            }
             guard runCommand else {
-                openFile(directory, with: ghostty == nil ? "com.apple.Terminal" : "com.mitchellh.ghostty")
+                openFile(directory, with: terminal)
                 return
             }
-            if let ghostty {
+            if Bundle(url: terminal)?.bundleIdentifier == "com.mitchellh.ghostty" {
                 try project.validate(in: [])
                 // Ghostty only consumes -e arguments when launching a new instance.
                 let config = NSWorkspace.OpenConfiguration()
@@ -198,17 +214,17 @@ import SwiftUI
                 config.arguments = ["--working-directory=" + project.path, "--window-save-state=never",
                                     "--quit-after-last-window-closed=true", "-e", "/usr/bin/env", "PATH=" + path]
                     + (try project.arguments())
-                NSWorkspace.shared.openApplication(at: ghostty, configuration: config) { _, error in
+                NSWorkspace.shared.openApplication(at: terminal, configuration: config) { _, error in
                     if let error { Task { @MainActor in self.error = error.localizedDescription } }
                 }
             } else {
                 let launcher = try project.terminalLauncher(in: library.root)
-                openFile(launcher, with: "com.apple.Terminal") { try? FileManager.default.removeItem(at: launcher) }
+                openFile(launcher, with: terminal) { try? FileManager.default.removeItem(at: launcher) }
             }
         } catch { self.error = error.localizedDescription }
     }
-    func openFile(_ file: URL, with bundleID: String, onFailure: @escaping () -> Void = {}) {
-        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+    func openFile(_ file: URL, with app: URL?, onFailure: @escaping () -> Void = {}) {
+        guard let app else {
             onFailure()
             error = "找不到所需的系统应用。"
             return

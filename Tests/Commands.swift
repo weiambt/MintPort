@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 @main struct CommandTests {
     static func check(_ value: Bool, _ label: String) throws {
@@ -99,8 +100,32 @@ import AppKit
                   !FileManager.default.fileExists(atPath: launcher.path), "terminal wrapper quoting, working directory and cleanup")
         try check(NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") != nil &&
                   NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") != nil, "Terminal and TextEdit available")
+        let firstApp = folder.appendingPathComponent("Ghostty.app")
+        let secondApp = folder.appendingPathComponent("Another Terminal.app")
+        let editor = folder.appendingPathComponent("Editor.app")
+        var shellApp: URL? = firstApp
+        var commandApp: URL? = secondApp
+        func resolve() -> URL? {
+            Model.defaultTerminal(executableApps: [firstApp, secondApp]) { type in
+                if type == UTType(filenameExtension: "sh") { return shellApp }
+                return type == UTType(filenameExtension: "command") ? commandApp : nil
+            }
+        }
+        try check(resolve() == firstApp, "prefer .sh association")
+        shellApp = secondApp
+        commandApp = firstApp
+        try check(resolve() == secondApp, "re-read association even when Ghostty is installed")
+        shellApp = editor
+        try check(resolve() == firstApp, "fall back to .command for a text editor")
+        shellApp = nil
+        try check(resolve() == firstApp, "fall back to .command when .sh is unassigned")
+        commandApp = editor
+        try check(resolve() == nil, "do not send commands to an editor")
+        print("Launch Services default:", model.terminalName)
         if ProcessInfo.processInfo.environment["MINTPORT_TEST_GHOSTTY"] == "1" {
-            try check(model.terminalName == "Ghostty", "Ghostty selected")
+            try check(Model.defaultTerminal() == NSWorkspace.shared.urlForApplication(toOpen: .shellScript)
+                      && Model.defaultTerminal().flatMap { Bundle(url: $0)?.bundleIdentifier } == "com.mitchellh.ghostty",
+                      "Ghostty selected by the system .sh association")
             terminal.command = #"[[ -t 0 && -t 1 ]] && printf '%s' "$TERM_PROGRAM" > result && sleep 1"#
             model.perform(.start, terminal)
             for _ in 0..<60 {

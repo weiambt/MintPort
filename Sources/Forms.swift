@@ -198,7 +198,7 @@ struct ScriptButtons: View {
     @State private var editing = false
     var body: some View {
         HStack(spacing: 14) {
-            Button { model.openFile(file, with: "com.apple.TextEdit") } label: {
+            Button { model.openFile(file, with: NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit")) } label: {
                 Label("打开", systemImage: "doc.text")
             }.help("使用文本编辑打开，不执行脚本")
             Button { editing = true } label: { Label("编辑", systemImage: "pencil") }
