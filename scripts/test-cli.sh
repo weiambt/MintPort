@@ -8,3 +8,5 @@ swiftc -target "$target" -warnings-as-errors Sources/{Project,Services,Model}.sw
 .build/Registration
 swiftc -target "$target" -warnings-as-errors Sources/{Project,Services,Model}.swift Tests/Commands.swift -o .build/Commands
 .build/Commands
+swiftc -target "$target" -warnings-as-errors Sources/{Project,Services,Model}.swift Tests/Ordering.swift -o .build/Ordering
+.build/Ordering

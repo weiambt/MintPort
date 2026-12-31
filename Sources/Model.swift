@@ -2,6 +2,11 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+struct SidebarItem: Hashable {
+    let group: String
+    var command: UUID? = nil
+}
+
 @MainActor final class Model: ObservableObject {
     @Published var projects: [Project] = []
     @Published var selection: UUID?
@@ -33,9 +38,10 @@ import UniformTypeIdentifiers
         return FileManager.default.displayName(atPath: app.path)
     }
     var selected: Project? { projects.first { $0.id == selection && $0.isService == showServices } }
-    var groupNames: [String] {
+    var groupNames: [String] { Self.groupNames(in: projects) }
+    private static func groupNames(in items: [Project]) -> [String] {
         var seen = Set<String>()
-        return projects.map(\.groupName).filter { seen.insert($0).inserted }
+        return items.map(\.groupName).filter { seen.insert($0).inserted }
     }
     var filtered: [Project] {
         projects.filter { p in
@@ -106,6 +112,35 @@ import UniformTypeIdentifiers
             }
         }
     }
+
+    func reorder(_ source: SidebarItem, relativeTo target: SidebarItem, after: Bool) throws {
+        guard source != target else { return }
+        projects = try library.update { latest in
+            let stale = Problem("项目列表已变化，请重新拖动。")
+            if let id = source.command {
+                // Only replace the slots for this group and category. Other groups may be interleaved.
+                let slots = latest.indices.filter {
+                    latest[$0].groupName == source.group && latest[$0].isService == showServices
+                }
+                var rows = slots.map { latest[$0] }
+                guard source.group == target.group, let destination = target.command,
+                      let from = rows.firstIndex(where: { $0.id == id }),
+                      let to = rows.firstIndex(where: { $0.id == destination }) else { throw stale }
+                rows.move(fromOffsets: IndexSet(integer: from), toOffset: after ? to + 1 : to)
+                for (index, row) in zip(slots, rows) { latest[index] = row }
+            } else {
+                var order = Self.groupNames(in: latest)
+                guard target.command == nil, let from = order.firstIndex(of: source.group),
+                      let to = order.firstIndex(of: target.group) else { throw stale }
+                let offset = after ? to + 1 : to
+                guard offset != from && offset != from + 1 else { return }
+                order.move(fromOffsets: IndexSet(integer: from), toOffset: offset)
+                let groups = Dictionary(grouping: latest, by: \.groupName)
+                latest = order.flatMap { groups[$0] ?? [] }
+            }
+        }
+    }
+
     func save(_ project: Project) throws {
         guard storageError == nil else { throw Problem("请先恢复配置文件。") }
         var item = project
